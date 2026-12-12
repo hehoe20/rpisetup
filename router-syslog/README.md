@@ -6,3 +6,7 @@ log_format proxy_kv 'SRC=$remote_addr HOST=$host METHOD=$request_method URI="$re
 
 access_log syslog:server=serverIP:5514,facility=local7,tag=nginx_access,severity=info proxy_kv;
 error_log  syslog:server=serverIP:5514,facility=local7,tag=nginx_error,severity=warn;
+
+# example query
+
+event_type:web_proxy http_status:in(403, 404) _msg:~`(\.env|env\.js|wp-config|config\.(php|js)|\.git|wp-login|xmlrpc)` _time:24h | stats by (src_ip) count() as hits | sort by (hits desc)
