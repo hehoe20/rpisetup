@@ -1,0 +1,60 @@
+sources:
+  syslog_udp:
+    type: syslog
+    address: "0.0.0.0:5514"
+    mode: udp
+
+  syslog_tcp:
+    type: syslog
+    address: "0.0.0.0:5514"
+    mode: tcp
+
+transforms:
+  parse_router_logs:
+    type: remap
+    inputs:
+      - syslog_udp
+      - syslog_tcp
+    source: |
+      del(.timestamp)
+
+      msg = string(.message) ?? ""
+      app = string(.appname) ?? ""
+      if !exists(.host) {
+        .host = string(.hostname) ?? "router"
+      }
+
+      if contains(msg, "DROP") || contains(msg, "REJECT") {
+        .event_type = "firewall_drop"
+      } else if contains(app, "nginx") {
+        .event_type = "web_proxy"
+      } else if contains(app, "dropbear") || contains(app, "sshd") || contains(msg, "login") {
+        .event_type = "auth_or_ssh"
+      } else if contains(app, "ovpn") || contains(app, "openvpn") || contains(app, "vpnserver") {
+        .event_type = "vpn"
+      } else {
+        .event_type = "other"
+      }
+
+      kv = parse_key_value(msg, field_delimiter: " ", key_value_delimiter: "=") ?? {}
+      if exists(kv.SRC) { .src_ip = string(kv.SRC) ?? "" }
+      if exists(kv.DST) { .dst_ip = string(kv.DST) ?? "" }
+      if exists(kv.SPT) { .src_port = to_int(kv.SPT) ?? -1 }
+      if exists(kv.DPT) { .dst_port = to_int(kv.DPT) ?? -1 }
+      if exists(kv.PROTO) { .proto = string(kv.PROTO) ?? "" }
+      if exists(kv.IN) { .in_if = string(kv.IN) ?? "" }
+      if exists(kv.STATUS) { .http_status = to_int(kv.STATUS) ?? -1 }
+      if exists(kv.HOST) { .http_host = string(kv.HOST) ?? "" }
+
+sinks:
+  to_victorialogs:
+    type: http
+    inputs:
+      - parse_router_logs
+    uri: "http://victorialogs:9428/insert/jsonline?_msg_field=message&_stream_fields=event_type,host"
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    healthcheck:
+      enabled: false
