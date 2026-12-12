@@ -1,3 +1,6 @@
+# syslog / router
+serverIP:5514
+   
 # nginx.conf:
 log_format proxy_kv 'SRC=$remote_addr HOST=$host METHOD=$request_method URI="$request_uri" STATUS=$status BYTES=$body_bytes_sent UA="$http_user_agent"';
 
