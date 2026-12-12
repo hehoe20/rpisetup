@@ -16,9 +16,10 @@ echo "2) Firewall-drops (gentagne IP'er, >10 hits / 24t) [CSV + IP-liste]"
 echo "3) Nginx 403/404-scannere (>5 hits / 24t) [CSV + IP-liste]"
 echo "4) SSH / Auth-forsøg (alle IP'er / 24t) [CSV + IP-liste]"
 echo "5) Almindelig IP-log (alle hændelser med src_ip / seneste 24t) [CSV]"
+echo "6) Config/env/WP-scannere (403/404, seneste 24t) [CSV + IP-liste]"
 echo "0) Afslut"
 echo ""
-read -rp "Vælg (0-5): " CHOICE
+read -rp "Vælg (0-6): " CHOICE
 
 run_stats_dump() {
   local query="$1"
@@ -28,7 +29,14 @@ run_stats_dump() {
   local tmp_json
   tmp_json="$(mktemp)"
 
-  curl -sS "$VL_URL" --data-urlencode "query=${query}" > "$tmp_json"
+  local http_code
+  http_code="$(curl -sS -w '%{http_code}' -o "$tmp_json" "$VL_URL" --data-urlencode "query=${query}")"
+  if [ "$http_code" != "200" ]; then
+    echo "VictoriaLogs-fejl (HTTP $http_code):"
+    cat "$tmp_json"
+    rm -f "$tmp_json"
+    exit 1
+  fi
 
   echo "src_ip,hits" > "$csv_file"
   jq -r '[.src_ip, .hits] | @csv' "$tmp_json" >> "$csv_file"
@@ -84,6 +92,11 @@ case "$CHOICE" in
     run_raw_log_dump \
       'src_ip:* _time:24h | sort by (_time desc)' \
       'ip_log_24h'
+    ;;
+  6)
+    run_stats_dump \
+      'event_type:web_proxy http_status:in(403, 404) _msg:~`(\.env|env\.js|wp-config|config\.(php|js)|\.git|wp-login|xmlrpc)` _time:24h | stats by (src_ip) count() as hits | sort by (hits desc)' \
+      'repeat_ips_config_scanners'
     ;;
   0)
     echo "Afslutter."
