@@ -25,3 +25,9 @@ _time:24h _msg:~`Bad password attempt|Login attempt for nonexistent user|Exit be
 | stats by (ip, type) count() as forsog, max(_time) as seneste
 | sort by (forsog desc)
 ```
+```
+_time:24h event_type:vpn
+| extract_regexp `(?P<ip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})`
+| filter ip:* -ip:~`^(192\.|90\.)`
+| fields _time, ip, _msg
+```
