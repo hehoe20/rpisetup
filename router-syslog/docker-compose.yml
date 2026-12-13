@@ -4,7 +4,8 @@ services:
     container_name: victorialogs
     command:
       - "-storageDataPath=/victoria-logs-data"
-      - "-retentionPeriod=30d"
+      - "-retentionPeriod=60d"
+      - "-retention.maxDiskSpaceUsageBytes=10GiB"
     ports:
       - "9428:9428"
     volumes:
