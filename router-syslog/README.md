@@ -8,9 +8,20 @@ access_log syslog:server=serverIP:5514,facility=local7,tag=nginx_access,severity
 error_log  syslog:server=serverIP:5514,facility=local7,tag=nginx_error,severity=warn;
 
 # example query
-
+```
 event_type:web_proxy http_status:in(403, 404) _msg:~`(\.env|env\.js|wp-config|config\.(php|js)|\.git|wp-login|xmlrpc)` _time:24h | stats by (src_ip) count() as hits | sort by (hits desc)    
-    
+```    
+```
 event_type:web_proxy http_host:* _time:24h | stats by (http_host) count() as hits, count_uniq(src_ip) as unique_ips | sort by (hits desc)   
-   
-event_type:web_proxy http_host:* http_status:>=200 http_status:<400 _time:24h | stats by (http_host) count() as hits | sort by (hits desc)
+```
+```   
+event_type:web_proxy http_host:* http_status:>=200 http_status:<400 _time:24h | stats by (http_host) count() as hits | sort by (hits desc)   
+```   
+```
+_time:24h _msg:~`Bad password attempt|Login attempt for nonexistent user|Exit before auth|Failed password|Invalid user|TLS Auth Error|TLS Error|AUTH_FAILED|VERIFY ERROR|Authenticate/Decrypt`
+| extract_regexp `(?P<ip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})`
+| format if (_msg:~`TLS Auth Error|TLS Error|AUTH_FAILED|VERIFY ERROR|Authenticate/Decrypt`) "VPN" as type
+| format if (type:"") "SSH" as type
+| stats by (ip, type) count() as forsog, max(_time) as seneste
+| sort by (forsog desc)
+```
